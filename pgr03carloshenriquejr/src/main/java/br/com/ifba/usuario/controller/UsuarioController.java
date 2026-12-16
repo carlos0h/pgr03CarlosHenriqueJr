@@ -26,7 +26,9 @@ public class UsuarioController implements UsuarioIController {
         Usuario atualizado = new Usuario(nome, original.getCpf(), login, original.getSenha());
         atualizado.setId(original.getId());
         atualizado.setEmail(email);
+        atualizado.setPerfil(original.getPerfil()); // sem isto, editar um ADM o rebaixaria a USUARIO
         service.atualizar(atualizado);
+        
     }
 
     @Override
