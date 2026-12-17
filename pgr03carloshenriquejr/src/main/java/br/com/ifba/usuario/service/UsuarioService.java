@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import br.com.ifba.usuario.exception.CredenciaisInvalidasException;
 
 // regras de negocio de usuario; o service decide, o repositorio so grava e le
 @Slf4j
@@ -47,7 +48,23 @@ public class UsuarioService implements UsuarioIService {
         semResultado("Não foi possível salvar o registro.", () -> repository.save(usuario));
         log.info("Usuário cadastrado: {}", usuario.getLogin());
     }
-
+    
+        @Override
+    public Usuario autenticar(String login, String senha) {
+        log.info("Tentativa de login: {}", login);
+        if (login == null || login.isBlank() || senha == null || senha.isEmpty()) {
+            throw recusar(login, "Informe o login e a senha.");
+        }
+        Usuario usuario = comResultado("Não foi possível consultar o usuário.",
+                () -> repository.findByLogin(login)).orElse(null);
+        // login inexistente e senha errada dao o mesmo erro, de proposito
+        if (usuario == null || !usuario.autenticar(login, senha)) {
+            log.warn("Login recusado: {}", login);
+            throw new CredenciaisInvalidasException();
+        }
+        log.info("Login aceito: {} ({})", usuario.getLogin(), usuario.getPerfil());
+        return usuario;
+    }
     @Override
     public Usuario atualizar(Usuario usuario) {
         log.info("Atualizando usuário: {}", usuario.getLogin());

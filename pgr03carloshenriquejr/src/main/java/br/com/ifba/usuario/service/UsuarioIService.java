@@ -15,4 +15,6 @@ public interface UsuarioIService {
     List<Usuario> listar();
 
     List<Usuario> buscarPorNome(String texto);
+
+    Usuario autenticar(String login, String senha);
 }

@@ -15,5 +15,7 @@ public interface UsuarioIController {
     List<Usuario> listar();
 
     List<Usuario> buscarPorNome(String texto);
+
+    Usuario autenticar(String login, String senha);
 }
 

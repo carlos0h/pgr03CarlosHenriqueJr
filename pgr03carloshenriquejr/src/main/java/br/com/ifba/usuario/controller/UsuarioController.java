@@ -30,6 +30,10 @@ public class UsuarioController implements UsuarioIController {
         service.atualizar(atualizado);
         
     }
+    @Override
+    public Usuario autenticar(String login, String senha) {
+    return service.autenticar(login, senha);
+    }
 
     @Override
     public void excluir(Usuario usuario) {
