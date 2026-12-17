@@ -7,9 +7,11 @@ import java.util.List;
 public interface UsuarioIController {
 
     void cadastrar(String nome, String cpf, String email, String login, String senha);
+    
+    Usuario atualizar(Usuario original, String nome, String email, String login);
 
-    void atualizar(Usuario original, String nome, String email, String login);
-
+    Usuario alterarSenha(String login, String senhaAtual, String novaSenha);
+    
     void excluir(Usuario usuario);
 
     List<Usuario> listar();

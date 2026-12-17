@@ -65,6 +65,30 @@ public class UsuarioService implements UsuarioIService {
         log.info("Login aceito: {} ({})", usuario.getLogin(), usuario.getPerfil());
         return usuario;
     }
+    
+        @Override
+    public Usuario alterarSenha(String login, String senhaAtual, String novaSenha) {
+        log.info("Alterando a senha de: {}", login);
+        Usuario usuario = comResultado("Não foi possível consultar o usuário.",
+                () -> repository.findByLogin(login)).orElse(null);
+        if (usuario == null) {
+            log.warn("Usuário {} não existe mais", login);
+            throw new FalhaPersistenciaException("O registro não existe mais.");
+        }
+        if (senhaAtual == null || !usuario.autenticar(login, senhaAtual)) {
+            throw recusar(login, "Senha atual incorreta.");
+        }
+        if (novaSenha == null || !ValidadorUsuario.senhaForte(novaSenha)) {
+            throw recusar(login, "Senha muito curta. Mínimo de 6 caracteres.");
+        }
+        if (ValidadorUsuario.palavraProibida(novaSenha)) {
+            throw recusar(login, "A nova senha contém palavra não permitida.");
+        }
+        usuario.setSenha(novaSenha);
+        Usuario salvo = comResultado("Não foi possível alterar a senha.", () -> repository.save(usuario));
+        log.info("Senha alterada: {}", login);
+        return salvo;
+    }
     @Override
     public Usuario atualizar(Usuario usuario) {
         log.info("Atualizando usuário: {}", usuario.getLogin());

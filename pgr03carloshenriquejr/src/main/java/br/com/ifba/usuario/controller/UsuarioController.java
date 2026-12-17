@@ -21,18 +21,23 @@ public class UsuarioController implements UsuarioIController {
     }
 
     @Override
-    public void atualizar(Usuario original, String nome, String email, String login) {
+    public Usuario atualizar(Usuario original, String nome, String email, String login) {
         // monta uma copia com os dados novos: o objeto que a tela mostra so muda se der certo
         Usuario atualizado = new Usuario(nome, original.getCpf(), login, original.getSenha());
         atualizado.setId(original.getId());
         atualizado.setEmail(email);
         atualizado.setPerfil(original.getPerfil()); // sem isto, editar um ADM o rebaixaria a USUARIO
-        service.atualizar(atualizado);
-        
+        return service.atualizar(atualizado);
     }
+
+    @Override
+    public Usuario alterarSenha(String login, String senhaAtual, String novaSenha) {
+        return service.alterarSenha(login, senhaAtual, novaSenha);
+    }
+
     @Override
     public Usuario autenticar(String login, String senha) {
-    return service.autenticar(login, senha);
+        return service.autenticar(login, senha);
     }
 
     @Override

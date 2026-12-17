@@ -3,6 +3,10 @@ package br.com.ifba.login.view;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.controller.UsuarioIController;
 import org.springframework.stereotype.Component;
+import br.com.ifba.infrastructure.exception.FalhaPersistenciaException;
+import br.com.ifba.usuario.enums.Perfil;
+import br.com.ifba.usuario.exception.CredenciaisInvalidasException;
+import br.com.ifba.usuario.exception.DadosInvalidosException;
 
 @Component
 public class Login extends javax.swing.JFrame {
@@ -13,9 +17,11 @@ public class Login extends javax.swing.JFrame {
      */
        private final UsuarioIController controller;
 
-    public Login(UsuarioIController controller) {
+        public Login(UsuarioIController controller) {
         this.controller = controller;
         initComponents();
+        txtLogin.setText("");
+        txtSenha.setText("");
     }
 
     /**
@@ -150,26 +156,25 @@ public class Login extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnEntrarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnEntrarActionPerformed
-     String loginDigitado = txtLogin.getText();
-    char[] senhaChar = txtSenha.getPassword();
-    String senhaDigitada = new String(senhaChar);
-   
-     // usa o construtor vazio, ja que aqui so temos login e senha disponiveis
-    Usuario usuarioCadastrado = new Usuario();
-    usuarioCadastrado.setLogin("carlos");
-    usuarioCadastrado.setSenha("12345");
-   
-   boolean acessoLiberado = usuarioCadastrado.autenticar(loginDigitado, senhaDigitada);
-   
-   if(acessoLiberado){
-       javax.swing.JOptionPane.showMessageDialog(this, "Acesso liberado!", "Sucesso", javax.swing.JOptionPane.INFORMATION_MESSAGE);
-       new br.com.ifba.usuario.view.TelaListarUsuarios(controller).setVisible(true);
-       this.dispose();
-    } else {
-        javax.swing.JOptionPane.showMessageDialog(this, "Login ou senha incorretos.", "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
+    String loginDigitado = txtLogin.getText();
+    String senhaDigitada = new String(txtSenha.getPassword());
+    
+    try{
+        Usuario logado = controller.autenticar(loginDigitado, senhaDigitada);
+        abrirTelaDo(logado);
+    }catch (DadosInvalidosException | CredenciaisInvalidasException | FalhaPersistenciaException e) {
+            javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
     }
-   
-   txtLog.append("Tentativa de login:" + loginDigitado + "\n");
+    
+  // cada perfil abre a sua tela
+    private void abrirTelaDo(Usuario logado) {
+        if (logado.getPerfil() == Perfil.ADMIN) {
+            new br.com.ifba.usuario.view.TelaListarUsuarios(controller).setVisible(true);
+        } else {
+            new br.com.ifba.usuario.view.TelaUsuario(logado, controller).setVisible(true);
+        }
+        this.dispose();
     }//GEN-LAST:event_btnEntrarActionPerformed
 
     private void txtSenhaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtSenhaActionPerformed

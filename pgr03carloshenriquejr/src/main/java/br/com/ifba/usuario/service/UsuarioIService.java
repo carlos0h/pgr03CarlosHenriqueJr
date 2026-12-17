@@ -17,4 +17,6 @@ public interface UsuarioIService {
     List<Usuario> buscarPorNome(String texto);
 
     Usuario autenticar(String login, String senha);
+    
+    Usuario alterarSenha(String login, String senhaAtual, String novaSenha);
 }
