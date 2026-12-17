@@ -5,6 +5,8 @@ import br.com.ifba.usuario.repositorio.UsuarioRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
+import br.com.ifba.usuario.enums.Perfil;
 
 // dublê de teste: faz o papel do UsuarioRepository guardando tudo numa List em memoria, sem banco
 public class FakeUsuarioDao implements UsuarioRepository {
@@ -28,8 +30,11 @@ public class FakeUsuarioDao implements UsuarioRepository {
         usuarios.add(usuario);
         return usuario;
     }
-
     
+    @Override
+    public long countByPerfil(Perfil perfil) {
+        return usuarios.stream().filter(u -> u.getPerfil() == perfil).count();
+    }
     @Override
     public boolean existsById(Long id) {
         return usuarios.stream().anyMatch(u -> u.getId().equals(id));
@@ -44,6 +49,8 @@ public class FakeUsuarioDao implements UsuarioRepository {
     public List<Usuario> findAllByOrderByIdAsc() {
         return new ArrayList<>(usuarios);
     }
+    
+   
 
     @Override
     public List<Usuario> findByNomeContainingIgnoreCaseOrderByNomeAsc(String texto) {
@@ -88,5 +95,9 @@ public class FakeUsuarioDao implements UsuarioRepository {
     public Usuario findById(Long id) {
         return usuarios.stream().filter(u -> u.getId().equals(id)).findFirst().orElseThrow();
     }
-    
+
+    @Override
+    public Optional<Usuario> findByLogin(String login) {
+    return usuarios.stream().filter(u -> u.getLogin().equals(login)).findFirst();
+    }
 }

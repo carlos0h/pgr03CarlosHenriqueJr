@@ -11,6 +11,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import br.com.ifba.usuario.enums.Perfil;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 // classe base do dominio - superclasse de Candidato e Recrutador
 @Entity
@@ -45,6 +48,12 @@ public class Usuario extends PersistenceEntity implements Autenticavel {
     @Setter
     @Column(nullable = false)
     private String senha;
+    
+    @Getter
+    @Setter
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Perfil perfil = Perfil.USUARIO;
 
     // preenchida pelo proprio banco (DEFAULT CURRENT_TIMESTAMP da V2): so tem getter e nao entra no INSERT
     @Getter
