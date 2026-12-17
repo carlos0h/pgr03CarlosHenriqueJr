@@ -6,6 +6,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.Optional;
+import br.com.ifba.usuario.enums.Perfil;
 
 public interface UsuarioRepository extends Repository<Usuario, Long> {
 

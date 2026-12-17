@@ -12,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import br.com.ifba.usuario.exception.CredenciaisInvalidasException;
+import br.com.ifba.usuario.enums.Perfil;
+import br.com.ifba.usuario.exception.AcessoNegadoException;
 
 // regras de negocio de usuario; o service decide, o repositorio so grava e le
 @Slf4j
@@ -45,8 +47,32 @@ public class UsuarioService implements UsuarioIService {
             log.warn("Login já existe: {}", usuario.getLogin());
             throw new LoginDuplicadoException(usuario.getLogin());
         }
+        usuario.setPerfil(Perfil.USUARIO); // regra: quem se cadastra pela tela nunca nasce administrador
         semResultado("Não foi possível salvar o registro.", () -> repository.save(usuario));
         log.info("Usuário cadastrado: {}", usuario.getLogin());
+    }
+        @Override
+    public Usuario alterarPerfil(Usuario ator, Usuario alvo, Perfil novoPerfil) {
+        log.info("Alterando o perfil de {} para {}", alvo.getLogin(), novoPerfil);
+        if (ator == null || ator.getPerfil() != Perfil.ADMIN) {
+            log.warn("Acesso negado: so o ADMIN altera perfis");
+            throw new AcessoNegadoException();
+        }
+        if (novoPerfil == null) {
+            throw recusar(alvo.getLogin(), "Escolha um perfil.");
+        }
+        if (alvo.getPerfil() == Perfil.ADMIN && novoPerfil != Perfil.ADMIN && contarAdmins() <= 1) {
+            throw recusar(alvo.getLogin(), "Deve existir pelo menos um administrador.");
+        }
+        alvo.setPerfil(novoPerfil);
+        Usuario salvo = comResultado("Não foi possível alterar o perfil.", () -> repository.save(alvo));
+        log.info("Perfil alterado: {} agora é {}", salvo.getLogin(), salvo.getPerfil());
+        return salvo;
+    }
+
+    private long contarAdmins() {
+        return comResultado("Não foi possível contar os administradores.",
+                () -> repository.countByPerfil(Perfil.ADMIN));
     }
     
         @Override
@@ -120,6 +146,9 @@ public class UsuarioService implements UsuarioIService {
                 () -> repository.existsById(usuario.getId()))) {
             log.warn("Usuário {} não existe mais", usuario.getId());
             throw new FalhaPersistenciaException("O registro não existe mais.");
+        }
+                if (usuario.getPerfil() == Perfil.ADMIN && contarAdmins() <= 1) {
+            throw recusar(usuario.getLogin(), "Não é possível excluir o último administrador.");
         }
         semResultado("Não foi possível remover o registro.", () -> repository.deleteById(usuario.getId()));
         log.info("Usuário excluído: {}", usuario.getLogin());

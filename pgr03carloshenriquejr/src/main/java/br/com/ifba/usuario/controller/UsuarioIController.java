@@ -2,7 +2,7 @@ package br.com.ifba.usuario.controller;
 
 import br.com.ifba.usuario.entity.Usuario;
 import java.util.List;
-
+import br.com.ifba.usuario.enums.Perfil;
 // o que as telas podem pedir; e a unica coisa que a view conhece
 public interface UsuarioIController {
 
@@ -19,5 +19,7 @@ public interface UsuarioIController {
     List<Usuario> buscarPorNome(String texto);
 
     Usuario autenticar(String login, String senha);
+    
+        void alterarPerfil(Usuario ator, Usuario alvo, Perfil novoPerfil);
 }
 

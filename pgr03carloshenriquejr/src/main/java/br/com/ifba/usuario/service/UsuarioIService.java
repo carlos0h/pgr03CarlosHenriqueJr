@@ -2,6 +2,7 @@ package br.com.ifba.usuario.service;
 
 import br.com.ifba.usuario.entity.Usuario;
 import java.util.List;
+import br.com.ifba.usuario.enums.Perfil;
 
 // contrato das regras de negocio de usuario
 public interface UsuarioIService {
@@ -19,4 +20,6 @@ public interface UsuarioIService {
     Usuario autenticar(String login, String senha);
     
     Usuario alterarSenha(String login, String senhaAtual, String novaSenha);
+    
+    Usuario alterarPerfil(Usuario ator, Usuario alvo, Perfil novoPerfil);
 }

@@ -5,7 +5,7 @@ import br.com.ifba.usuario.service.UsuarioIService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
-
+import br.com.ifba.usuario.enums.Perfil;
 // recebe os pedidos da tela, monta o objeto e repassa ao service
 @Controller
 @RequiredArgsConstructor
@@ -29,7 +29,10 @@ public class UsuarioController implements UsuarioIController {
         atualizado.setPerfil(original.getPerfil()); // sem isto, editar um ADM o rebaixaria a USUARIO
         return service.atualizar(atualizado);
     }
-
+        @Override
+    public void alterarPerfil(Usuario ator, Usuario alvo, Perfil novoPerfil) {
+        service.alterarPerfil(ator, alvo, novoPerfil);
+    }
     @Override
     public Usuario alterarSenha(String login, String senhaAtual, String novaSenha) {
         return service.alterarSenha(login, senhaAtual, novaSenha);
