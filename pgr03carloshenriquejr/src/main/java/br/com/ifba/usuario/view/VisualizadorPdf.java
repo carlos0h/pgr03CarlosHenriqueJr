@@ -1,86 +1,111 @@
 package br.com.ifba.usuario.view;
 
 import br.com.ifba.usuario.entity.CurriculoAnexo;
+import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Desktop;
+import java.awt.Dialog;
+import java.awt.FlowLayout;
+import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.concurrent.TimeUnit;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.PDFRenderer;
 
-// abre o PDF do curriculo; se o computador nao deixar, oferece salvar o arquivo
-// so cuida de mostrar o PDF (uma responsabilidade)
+// mostra o PDF do curriculo numa janela do proprio sistema (nao depende de programa do computador)
+// se nao conseguir desenhar, oferece salvar o arquivo; so cuida de exibir o PDF
 @Slf4j
 public final class VisualizadorPdf {
+
+    private static final float DPI = 100f;
 
     private VisualizadorPdf() {
     }
 
     public static void abrir(Component pai, CurriculoAnexo anexo) {
-        try {
-            File arquivo = Files.createTempFile("curriculo-", ".pdf").toFile();
-            arquivo.deleteOnExit();
-            Files.write(arquivo.toPath(), anexo.getConteudo());
-            if (abrirNoLeitor(arquivo)) {
-                return;
-            }
-        } catch (IOException e) {
-            log.error("Erro ao preparar o currículo", e);
+        try (PDDocument documento = Loader.loadPDF(anexo.getConteudo())) {
+            mostrar(pai, anexo, documento);
+        } catch (IOException | RuntimeException e) {
+            log.error("Não foi possível exibir o PDF dentro do sistema", e);
+            oferecerParaSalvar(pai, anexo);
         }
-        oferecerParaSalvar(pai, anexo);
     }
 
-    private static boolean abrirNoLeitor(File arquivo) {
-        // 1) o jeito do proprio Java
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                Desktop.getDesktop().open(arquivo);
-                return true;
+    // a janela e modal: o metodo so termina quando ela fecha, entao o documento fica aberto enquanto se navega
+    private static void mostrar(Component pai, CurriculoAnexo anexo, PDDocument documento) throws IOException {
+        PDFRenderer renderizador = new PDFRenderer(documento);
+        int total = documento.getNumberOfPages();
+        int[] atual = {0};
+        JLabel pagina = new JLabel();
+        JLabel indicador = new JLabel();
+        pagina.setIcon(new ImageIcon(renderizador.renderImageWithDPI(0, DPI)));
+        indicador.setText("Página 1 de " + total);
+
+        Window dono = pai instanceof Window ? (Window) pai : SwingUtilities.getWindowAncestor(pai);
+        JDialog janela = new JDialog(dono, "Currículo: " + anexo.getNomeArquivo(), Dialog.ModalityType.APPLICATION_MODAL);
+
+        Runnable atualizar = () -> {
+            try {
+                pagina.setIcon(new ImageIcon(renderizador.renderImageWithDPI(atual[0], DPI)));
+                indicador.setText("Página " + (atual[0] + 1) + " de " + total);
+            } catch (IOException e) {
+                log.error("Erro ao desenhar a página", e);
+                JOptionPane.showMessageDialog(janela, "Não foi possível desenhar esta página.", "Erro", JOptionPane.ERROR_MESSAGE);
             }
-        } catch (IOException | UnsupportedOperationException | SecurityException e) {
-            log.warn("Desktop.open falhou: {}", e.getMessage());
-        }
-        // 2) comandos do sistema (o segundo atravessa o isolamento do Flatpak)
-        String caminho = arquivo.getAbsolutePath();
-        String[][] comandos = {
-            {"xdg-open", caminho},
-            {"flatpak-spawn", "--host", "xdg-open", caminho}
         };
-        for (String[] comando : comandos) {
-            if (executou(comando)) {
-                return true;
-            }
-        }
-        return false;
-    }
 
-    private static boolean executou(String[] comando) {
-        try {
-            Process processo = new ProcessBuilder(comando).redirectErrorStream(true).start();
-            if (!processo.waitFor(3, TimeUnit.SECONDS)) {
-                return true; // ainda rodando: o leitor abriu e segue aberto
+        JButton anterior = new JButton("< Anterior");
+        anterior.addActionListener(e -> {
+            if (atual[0] > 0) {
+                atual[0]--;
+                atualizar.run();
             }
-            boolean ok = processo.exitValue() == 0;
-            if (!ok) {
-                log.warn("O comando {} terminou com o código {}", comando[0], processo.exitValue());
+        });
+        JButton proxima = new JButton("Próxima >");
+        proxima.addActionListener(e -> {
+            if (atual[0] < total - 1) {
+                atual[0]++;
+                atualizar.run();
             }
-            return ok;
-        } catch (IOException e) {
-            log.warn("O comando {} não está disponível: {}", comando[0], e.getMessage());
-            return false;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
+        });
+        JButton salvar = new JButton("Salvar cópia...");
+        salvar.addActionListener(e -> salvarCopia(janela, anexo));
+        JButton fechar = new JButton("Fechar");
+        fechar.addActionListener(e -> janela.dispose());
+
+        JPanel barra = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 8));
+        barra.add(anterior);
+        barra.add(indicador);
+        barra.add(proxima);
+        barra.add(salvar);
+        barra.add(fechar);
+
+        janela.add(new JScrollPane(pagina), BorderLayout.CENTER);
+        janela.add(barra, BorderLayout.SOUTH);
+        janela.setSize(820, 760);
+        janela.setLocationRelativeTo(pai);
+        janela.setVisible(true);
     }
 
     private static void oferecerParaSalvar(Component pai, CurriculoAnexo anexo) {
         JOptionPane.showMessageDialog(pai,
-                "Não foi possível abrir o leitor de PDF automaticamente.\nEscolha onde salvar o arquivo para abri-lo.",
+                "Não foi possível exibir o PDF aqui.\nEscolha onde salvar o arquivo para abri-lo.",
                 "Currículo", JOptionPane.INFORMATION_MESSAGE);
+        salvarCopia(pai, anexo);
+    }
+
+    private static void salvarCopia(Component pai, CurriculoAnexo anexo) {
         JFileChooser seletor = new JFileChooser();
         seletor.setDialogTitle("Salvar currículo");
         seletor.setSelectedFile(new File(anexo.getNomeArquivo()));
