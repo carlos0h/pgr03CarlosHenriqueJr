@@ -28,7 +28,7 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
        // a tabela ganha a coluna Perfil e continua sem permitir edicao nas celulas
     private void prepararTabela() {
         tblUsuarios.setModel(new javax.swing.table.DefaultTableModel(
-                new Object[][]{}, new String[]{"Nome", "CPF", "Email", "Login", "Perfil"}) {
+                new Object[][]{}, new String[]{"Nome", "CPF", "Email", "Login", "Perfil", "Currículo"}) {
             @Override
             public boolean isCellEditable(int linha, int coluna) {
                 return false;
@@ -47,7 +47,12 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
         javax.swing.JPanel cabecalho = new javax.swing.JPanel(new java.awt.BorderLayout());
         cabecalho.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
         cabecalho.add(titulo, java.awt.BorderLayout.CENTER);
-        cabecalho.add(btnPerfil, java.awt.BorderLayout.EAST);
+        javax.swing.JButton btnCurriculo = new javax.swing.JButton("Ver currículo");
+        btnCurriculo.addActionListener(e -> verCurriculoSelecionado());
+        javax.swing.JPanel botoes = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 6, 0));
+        botoes.add(btnCurriculo);
+        botoes.add(btnPerfil);
+        cabecalho.add(botoes, java.awt.BorderLayout.EAST);
 
         java.awt.Container formulario = getContentPane();
         javax.swing.JPanel novo = new javax.swing.JPanel(new java.awt.BorderLayout());
@@ -62,8 +67,10 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
         usuariosExibidos = usuarios;
         javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tblUsuarios.getModel();
         modelo.setRowCount(0);
+        java.util.Set<Long> comCurriculo = controller.usuariosComCurriculo();
         for (Usuario u : usuarios) {
-                        modelo.addRow(new Object[]{u.getNome(), u.getCpf(), u.getEmail(), u.getLogin(), u.getPerfil()});
+                        modelo.addRow(new Object[]{u.getNome(), u.getCpf(), u.getEmail(), u.getLogin(), u.getPerfil(),
+                    comCurriculo.contains(u.getId()) ? "Sim" : "Não"});
         }
     }
 
@@ -102,6 +109,23 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
             javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
         recarregar();
+    }
+
+    private void verCurriculoSelecionado() {
+        int linha = tblUsuarios.getSelectedRow();
+        if (linha < 0) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecione um usuário na tabela.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Usuario alvo = usuariosExibidos.get(linha);
+        try {
+            VisualizadorPdf.abrir(this, controller.visualizarCurriculo(admin, alvo.getId()));
+        } catch (DadosInvalidosException | AcessoNegadoException e) {
+            javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Currículo", javax.swing.JOptionPane.WARNING_MESSAGE);
+        } catch (FalhaPersistenciaException e) {
+            log.error("Erro ao abrir o currículo", e);
+            javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void sair() {

@@ -40,6 +40,8 @@ public class TelaUsuario extends JFrame {
     private final JPasswordField txtSenhaAtual = new JPasswordField(24);
     private final JPasswordField txtNovaSenha = new JPasswordField(24);
     private final JPasswordField txtConfirmarSenha = new JPasswordField(24);
+    private final JLabel lblStatusCurriculo = new JLabel();
+    private final JButton btnAbrirCurriculo = new JButton("Abrir meu currículo");
 
     public TelaUsuario(Usuario usuario, UsuarioIController controller) {
         this.usuario = usuario;
@@ -54,6 +56,7 @@ public class TelaUsuario extends JFrame {
 
         JTabbedPane abas = new JTabbedPane();
         abas.addTab("Meu perfil", criarAbaPerfil());
+        abas.addTab("Meu currículo", criarAbaCurriculo());
         abas.addTab("Trocar senha", criarAbaSenha());
 
         add(criarCabecalho(), BorderLayout.NORTH);
@@ -173,6 +176,71 @@ public class TelaUsuario extends JFrame {
             avisar(e.getMessage(), "Dados inválidos", JOptionPane.WARNING_MESSAGE);
         } catch (FalhaPersistenciaException e) {
             log.error("Erro ao alterar a senha", e);
+            avisar(e.getMessage(), "Erro", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private JPanel criarAbaCurriculo() {
+        JButton btnAnexar = new JButton("Anexar PDF...");
+        btnAnexar.addActionListener(e -> anexarCurriculo());
+        btnAbrirCurriculo.addActionListener(e -> abrirCurriculo());
+
+        JPanel botoes = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 0));
+        botoes.add(btnAnexar);
+        botoes.add(btnAbrirCurriculo);
+
+        JPanel painel = new JPanel(new BorderLayout(0, 12));
+        painel.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
+        painel.add(lblStatusCurriculo, BorderLayout.NORTH);
+        painel.add(botoes, BorderLayout.CENTER);
+        atualizarStatusCurriculo();
+        return painel;
+    }
+
+    // "ainda nao anexou" chega do service como DadosInvalidosException
+    private void atualizarStatusCurriculo() {
+        try {
+            br.com.ifba.usuario.entity.CurriculoAnexo anexo = controller.visualizarCurriculo(usuario, usuario.getId());
+            lblStatusCurriculo.setText("Anexado: " + anexo.getNomeArquivo() + " (" + (anexo.getTamanho() / 1024)
+                    + " KB), enviado em " + anexo.getEnviadoEm().format(
+                            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")));
+            btnAbrirCurriculo.setEnabled(true);
+        } catch (DadosInvalidosException e) {
+            lblStatusCurriculo.setText("Nenhum currículo anexado ainda. Envie um arquivo PDF de até 5 MB.");
+            btnAbrirCurriculo.setEnabled(false);
+        } catch (FalhaPersistenciaException e) {
+            log.error("Erro ao consultar o currículo", e);
+            lblStatusCurriculo.setText("Não foi possível consultar o currículo.");
+            btnAbrirCurriculo.setEnabled(false);
+        }
+    }
+
+    private void anexarCurriculo() {
+        javax.swing.JFileChooser seletor = new javax.swing.JFileChooser();
+        seletor.setDialogTitle("Escolha o seu currículo (PDF)");
+        seletor.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Arquivos PDF", "pdf"));
+        if (seletor.showOpenDialog(this) != javax.swing.JFileChooser.APPROVE_OPTION) {
+            return; // cancelou
+        }
+        try {
+            controller.anexarCurriculo(usuario, seletor.getSelectedFile());
+            atualizarStatusCurriculo();
+            avisar("Currículo anexado com sucesso!", "Sucesso", JOptionPane.INFORMATION_MESSAGE);
+        } catch (DadosInvalidosException e) {
+            avisar(e.getMessage(), "Currículo recusado", JOptionPane.WARNING_MESSAGE);
+        } catch (FalhaPersistenciaException e) {
+            log.error("Erro ao anexar o currículo", e);
+            avisar(e.getMessage(), "Erro", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void abrirCurriculo() {
+        try {
+            VisualizadorPdf.abrir(this, controller.visualizarCurriculo(usuario, usuario.getId()));
+        } catch (DadosInvalidosException e) {
+            avisar(e.getMessage(), "Currículo", JOptionPane.WARNING_MESSAGE);
+        } catch (FalhaPersistenciaException e) {
+            log.error("Erro ao abrir o currículo", e);
             avisar(e.getMessage(), "Erro", JOptionPane.ERROR_MESSAGE);
         }
     }
