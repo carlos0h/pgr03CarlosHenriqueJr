@@ -170,7 +170,7 @@ public class Login extends javax.swing.JFrame {
   // cada perfil abre a sua tela
     private void abrirTelaDo(Usuario logado) {
         if (logado.getPerfil() == Perfil.ADMIN) {
-            new br.com.ifba.usuario.view.TelaListarUsuarios(controller).setVisible(true);
+                        new br.com.ifba.usuario.view.TelaListarUsuarios(controller, logado).setVisible(true);
         } else {
             new br.com.ifba.usuario.view.TelaUsuario(logado, controller).setVisible(true);
         }

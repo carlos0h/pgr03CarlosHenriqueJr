@@ -1,28 +1,69 @@
 package br.com.ifba.usuario.view;
 
 import br.com.ifba.infrastructure.exception.FalhaPersistenciaException;
+import br.com.ifba.login.view.Login;
 import br.com.ifba.usuario.controller.UsuarioIController;
 import br.com.ifba.usuario.entity.Usuario;
+import br.com.ifba.usuario.enums.Perfil;
+import br.com.ifba.usuario.exception.AcessoNegadoException;
+import br.com.ifba.usuario.exception.DadosInvalidosException;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class TelaListarUsuarios extends javax.swing.JFrame {
 
-
     private final UsuarioIController controller;
+    private final Usuario admin; // quem entrou: aparece no cabecalho e autoriza a troca de perfil
     private java.util.List<Usuario> usuariosExibidos = new java.util.ArrayList<>();
 
-    public TelaListarUsuarios(UsuarioIController controller) {
+    public TelaListarUsuarios(UsuarioIController controller, Usuario admin) {
         initComponents();
         this.controller = controller;
+        this.admin = admin;
+        prepararTabela();
+        montarCabecalho();
+        btnCancelar.setText("Sair");
         recarregar();
     }
-   
+       // a tabela ganha a coluna Perfil e continua sem permitir edicao nas celulas
+    private void prepararTabela() {
+        tblUsuarios.setModel(new javax.swing.table.DefaultTableModel(
+                new Object[][]{}, new String[]{"Nome", "CPF", "Email", "Login", "Perfil"}) {
+            @Override
+            public boolean isCellEditable(int linha, int coluna) {
+                return false;
+            }
+        });
+    }
+
+    // poe um cabecalho em cima do formulario que o NetBeans gerou, sem mexer no codigo gerado
+    private void montarCabecalho() {
+        javax.swing.JLabel titulo = new javax.swing.JLabel(
+                "Administração - " + admin.getNome() + " (" + admin.getPerfil() + ")");
+        titulo.setFont(titulo.getFont().deriveFont(java.awt.Font.BOLD, 15f));
+        javax.swing.JButton btnPerfil = new javax.swing.JButton("Alterar perfil");
+        btnPerfil.addActionListener(e -> alterarPerfilSelecionado());
+
+        javax.swing.JPanel cabecalho = new javax.swing.JPanel(new java.awt.BorderLayout());
+        cabecalho.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 12, 10, 12));
+        cabecalho.add(titulo, java.awt.BorderLayout.CENTER);
+        cabecalho.add(btnPerfil, java.awt.BorderLayout.EAST);
+
+        java.awt.Container formulario = getContentPane();
+        javax.swing.JPanel novo = new javax.swing.JPanel(new java.awt.BorderLayout());
+        novo.add(cabecalho, java.awt.BorderLayout.NORTH);
+        novo.add(formulario, java.awt.BorderLayout.CENTER);
+        setContentPane(novo);
+        pack();
+        setLocationRelativeTo(null);
+    }
      // preenche a tabela e guarda a lista na mesma ordem das linhas
     private void carregarTabela(java.util.List<Usuario> usuarios) {
         usuariosExibidos = usuarios;
         javax.swing.table.DefaultTableModel modelo = (javax.swing.table.DefaultTableModel) tblUsuarios.getModel();
         modelo.setRowCount(0);
         for (Usuario u : usuarios) {
-            modelo.addRow(new Object[]{u.getNome(), u.getCpf(), u.getEmail(), u.getLogin()});
+                        modelo.addRow(new Object[]{u.getNome(), u.getCpf(), u.getEmail(), u.getLogin(), u.getPerfil()});
         }
     }
 
@@ -33,6 +74,39 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
         } catch (FalhaPersistenciaException e) {
             javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
         }
+    }
+        private void alterarPerfilSelecionado() {
+        int linha = tblUsuarios.getSelectedRow();
+        if (linha < 0) {
+            javax.swing.JOptionPane.showMessageDialog(this, "Selecione um usuário na tabela.", "Atenção", javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Usuario alvo = usuariosExibidos.get(linha);
+        Object escolhido = javax.swing.JOptionPane.showInputDialog(this,
+                "Perfil de " + alvo.getNome() + ":", "Alterar perfil",
+                javax.swing.JOptionPane.QUESTION_MESSAGE, null, Perfil.values(), alvo.getPerfil());
+        if (escolhido == null) {
+            return; // cancelou
+        }
+        try {
+            controller.alterarPerfil(admin, alvo, (Perfil) escolhido);
+            if (alvo.getLogin().equals(admin.getLogin()) && alvo.getPerfil() != Perfil.ADMIN) {
+                javax.swing.JOptionPane.showMessageDialog(this, "Você deixou de ser administrador. Entre de novo.", "Perfil alterado", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                sair();
+                return;
+            }
+        } catch (DadosInvalidosException | AcessoNegadoException e) {
+            javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Não foi possível alterar", javax.swing.JOptionPane.WARNING_MESSAGE);
+        } catch (FalhaPersistenciaException e) {
+            log.error("Erro ao alterar o perfil", e);
+            javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
+        }
+        recarregar();
+    }
+
+    private void sair() {
+        dispose();
+        new Login(controller).setVisible(true);
     }
     /**
      * This method is called from within the constructor to initialize the form.
@@ -180,6 +254,8 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
         if (resposta == javax.swing.JOptionPane.YES_OPTION) {
             try {
                 controller.excluir(selecionado);
+            } catch (DadosInvalidosException e) {
+                javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Não foi possível excluir", javax.swing.JOptionPane.WARNING_MESSAGE);
             } catch (FalhaPersistenciaException e) {
                 javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Erro", javax.swing.JOptionPane.ERROR_MESSAGE);
             }
@@ -188,7 +264,7 @@ public class TelaListarUsuarios extends javax.swing.JFrame {
     }//GEN-LAST:event_btnRemoverActionPerformed
 
     private void btnCancelarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnCancelarActionPerformed
-     this.dispose(); // só pra fechar a tela
+     sair();
     }//GEN-LAST:event_btnCancelarActionPerformed
 
 
